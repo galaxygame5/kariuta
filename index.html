@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>狩歌 KARUTA ONLINE</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Outfit:wght@700;900&display=swap');
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background-color: #fdf8f2;
+      color: #1c1917;
+      user-select: none;
+    }
+    .font-display {
+      font-family: 'Outfit', 'Noto Sans JP', sans-serif;
+    }
+    .spin-slow {
+      animation: spinSlow 4s linear infinite;
+    }
+    @keyframes spinSlow {
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes cardPop {
+      0% { transform: scale(0.85); opacity: 0.3; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .card-fresh {
+      animation: cardPop 0.28s ease-out;
+    }
+    @keyframes megaZoom {
+      0% { transform: scale(0.75); opacity: 0; }
+      15% { transform: scale(1.03); opacity: 1; }
+      25% { transform: scale(1); opacity: 1; }
+      85% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .mega-popup-anim {
+      animation: megaZoom 2.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-gradient-to-br from-amber-50 via-orange-50/40 to-rose-50">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b-2 border-amber-200 px-4 py-3 shadow-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow">
+          <i class="fa-solid fa-music text-base"></i>
+        </div>
+        <div>
+          <h1 class="font-display text-xl sm:text-2xl font-black text-stone-900">狩歌 KARUTA ONLINE</h1>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="header-update-date" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 text-stone-700 font-black text-xs sm:text-sm border border-stone-300">
+          <i class="fa-regular fa-calendar-check text-rose-600"></i>
+          <span>更新日: <strong id="update-date-text"></strong></span>
+        </span>
+
+        <button id="btn-copy-code" onclick="copyRoomCode()" class="hidden items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-950 font-black text-sm border border-rose-300 transition active:scale-95">
+          <i class="fa-solid fa-key text-rose-600"></i>
+          <span>合言葉: <strong id="header-code" class="font-display text-base"></strong></span>
+          <i class="fa-regular fa-copy ml-1"></i>
+        </button>
+
+        <button id="btn-mute" onclick="toggleMute()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-sm border border-stone-300 transition active:scale-95">
+          <i id="icon-mute" class="fa-solid fa-volume-high text-emerald-600"></i>
+          <span id="label-mute" class="hidden sm:inline">音声ON</span>
+        </button>
+
+        <button onclick="openRules()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-sm border border-amber-300 transition active:scale-95">
+          <i class="fa-solid fa-book-open text-amber-600"></i>
+          <span>ルール</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-11/12 max-w-lg"></div>
+
+  <!-- MEGA POPUP OVERLAY -->
+  <div id="mega-popup-layer" class="fixed inset-0 z-50 pointer-events-none flex items-center justify-center p-4"></div>
+
+  <!-- MAIN -->
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 flex flex-col justify-center"></main>
+
+  <!-- RULES MODAL -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-xl w-full max-h-[85vh] flex flex-col shadow-2xl border-2 border-amber-200 overflow-hidden">
+      <div class="px-6 py-4 bg-rose-600 text-white flex items-center justify-between">
+        <h2 class="text-lg font-black"><i class="fa-solid fa-list-check mr-2"></i>狩歌オンライン ルール・仕様</h2>
+        <button onclick="closeRules()" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-3 text-sm sm:text-base font-bold text-stone-700 leading-relaxed">
+        <p>1. <strong>曲を再生して歌詞を聴き</strong>、流れた歌詞と同じ単語・フレーズの取り札をいち早くクリック（タップ）して獲得します。</p>
+        <p>2. 歌詞に出やすいワードを厳選し、難易度別に点数をつけています（<strong>低点 1〜2点：頻出</strong>／<strong>中点 3点：定番</strong>／<strong>高点 4〜5点：希少・逆転</strong>）。</p>
+        <p>3. 低点ワードがなくなって難しい札ばかり残らないよう、山札補充時に低点ワードが再登場する仕組みになっています。</p>
+        <p>4. <strong>曲をスキップした場合</strong>、まだ取られていない盤面のカードはそのまま維持され、<strong>すでに獲得されて空いた枠だけが新しいカードに更新</strong>されます。</p>
+        <p>5. <strong>お手つきボタン</strong>：流れていない単語を取った・フライングした人を見つけたら「お手つき！」ボタンから対象者を選んで申告します。</p>
+        <p>6. ロビーで設定した<strong>目標点数</strong>に到達するか、<strong>指定曲数</strong>が終了した時点で最もスコアが高いプレイヤーの勝利です。</p>
+      </div>
+      <div class="p-4 bg-stone-50 border-t border-stone-200 text-right">
+        <button onclick="closeRules()" class="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OTETSUKI MODAL -->
+  <div id="otetsuki-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-stone-900/60 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border-2 border-rose-300 overflow-hidden">
+      <div class="px-6 py-4 bg-rose-600 text-white flex items-center justify-between">
+        <h2 class="text-lg font-black"><i class="fa-solid fa-hand mr-2"></i>お手つき申告</h2>
+        <button onclick="closeOtetsukiModal()" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center font-bold">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-sm font-black text-stone-700">お手つきをしたプレイヤーを選択してください：</p>
+        <div id="otetsuki-player-list" class="space-y-2"></div>
+      </div>
+      <div class="p-4 bg-stone-50 border-t border-stone-200 text-right">
+        <button onclick="closeOtetsukiModal()" class="px-5 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 font-black text-sm">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 0. 更新日
+// ============================================================================
+const UPDATE_DATE = "2026/12/17";
+
+// ============================================================================
+// 1. 曲リスト（{ y: 年, a: "アーティスト名", t: "曲名" } 形式に対応）
+//    ここに曲を追加・差し替えてください。
+
+
+// ============================================================================
+const SONG_POOL = [
+  // 1960s
+  { y: 1961, a: "坂本九", t: "上を向いて歩こう" },
+  { y: 1962, a: "橋幸夫・吉永小百合", t: "いつでも夢を" },
+  { y: 1963, a: "舟木一夫", t: "高校三年生" },
+  { y: 1963, a: "坂本九", t: "見上げてごらん夜の星を" },
+  { y: 1964, a: "青山和子", t: "愛と死をみつめて" },
+  { y: 1965, a: "加山雄三", t: "君といつまでも" },
+  { y: 1966, a: "ザ・ブロードサイド・フォー", t: "若者たち" },
+  { y: 1967, a: "ザ・タイガース", t: "君だけに愛を" },
+  { y: 1967, a: "ザ・フォーク・クルセダーズ", t: "帰ってきたヨッパライ" },
+  { y: 1968, a: "ジャッキー吉川とブルー・コメッツ", t: "ブルー・シャトウ" },
+  { y: 1968, a: "ピンキーとキラーズ", t: "恋の季節" },
+  { y: 1969, a: "由紀さおり", t: "夜明けのスキャット" },
+  { y: 1969, a: "森山良子", t: "禁じられた恋" },
+
+  // 1970s
+  { y: 1970, a: "加藤登紀子", t: "知床旅情" },
+  { y: 1970, a: "藤圭子", t: "圭子の夢は夜ひらく" },
+  { y: 1971, a: "尾崎紀世彦", t: "また逢う日まで" },
+  { y: 1971, a: "小柳ルミ子", t: "わたしの城下町" },
+  { y: 1971, a: "はしだのりひことクライマックス", t: "花嫁" },
+  { y: 1972, a: "井上陽水", t: "傘がない" },
+  { y: 1972, a: "天地真理", t: "ひとりじゃないの" },
+  { y: 1972, a: "よしだたくろう", t: "結婚しようよ" },
+  { y: 1973, a: "かぐや姫", t: "神田川" },
+  { y: 1973, a: "ガロ", t: "学生街の喫茶店" },
+  { y: 1973, a: "チューリップ", t: "心の旅" },
+  { y: 1974, a: "荒井由実", t: "やさしさに包まれたなら" },
+  { y: 1974, a: "グレープ", t: "精霊流し" },
+  { y: 1974, a: "山口百恵", t: "ひと夏の経験" },
+  { y: 1975, a: "荒井由実", t: "ルージュの伝言" },
+  { y: 1975, a: "小坂明子", t: "あなた" },
+  { y: 1975, a: "中島みゆき", t: "時代" },
+  { y: 1975, a: "布施明", t: "シクラメンのかほり" },
+  { y: 1976, a: "太田裕美", t: "木綿のハンカチーフ" },
+  { y: 1976, a: "キャンディーズ", t: "春一番" },
+  { y: 1976, a: "子門真人", t: "およげ!たいやきくん" },
+  { y: 1977, a: "ピンク・レディー", t: "UFO" },
+  { y: 1977, a: "沢田研二", t: "勝手にしやがれ" },
+  { y: 1977, a: "石川さゆり", t: "津軽海峡・冬景色" },
+  { y: 1978, a: "サザンオールスターズ", t: "勝手にシンドバッド" },
+  { y: 1978, a: "世良公則&ツイスト", t: "銃爪" },
+  { y: 1978, a: "山口百恵", t: "いい日旅立ち" },
+  { y: 1978, a: "アリス", t: "チャンピオン" },
+  { y: 1979, a: "久保田早紀", t: "異邦人" },
+  { y: 1979, a: "クリスタルキング", t: "大都会" },
+  { y: 1979, a: "ゴダイゴ", t: "銀河鉄道999" },
+  { y: 1979, a: "さだまさし", t: "関白宣言" },
+
+  // 1980s
+  { y: 1980, a: "松田聖子", t: "青い珊瑚礁" },
+  { y: 1980, a: "YELLOW MAGIC ORCHESTRA", t: "ライディーン" },
+  { y: 1980, a: "八神純子", t: "パープルタウン" },
+  { y: 1980, a: "もんた&ブラザーズ", t: "ダンシング・オールナイト" },
+  { y: 1981, a: "寺尾聰", t: "ルビーの指環" },
+  { y: 1981, a: "イモ欽トリオ", t: "ハイスクールララバイ" },
+  { y: 1981, a: "松田聖子", t: "夏の扉" },
+  { y: 1981, a: "中島みゆき", t: "悪女" },
+  { y: 1982, a: "中森明菜", t: "少女A" },
+  { y: 1982, a: "松田聖子", t: "赤いスイートピー" },
+  { y: 1982, a: "あみん", t: "待つわ" },
+  { y: 1982, a: "小泉今日子", t: "私の16才" },
+  { y: 1983, a: "松原みき", t: "真夜中のドア〜stay with me" },
+  { y: 1983, a: "H2O", t: "想い出がいっぱい" },
+  { y: 1983, a: "杏里", t: "CAT'S EYE" },
+  { y: 1983, a: "村下孝蔵", t: "初恋" },
+  { y: 1984, a: "チェッカーズ", t: "ギザギザハートの子守唄" },
+  { y: 1984, a: "安全地帯", t: "ワインレッドの心" },
+  { y: 1984, a: "竹内まりや", t: "プラスティック・ラブ" },
+  { y: 1984, a: "中森明菜", t: "北ウイング" },
+  { y: 1985, a: "レベッカ", t: "フレンズ" },
+  { y: 1985, a: "尾崎豊", t: "卒業" },
+  { y: 1985, a: "C-C-B", t: "Romanticが止まらない" },
+  { y: 1985, a: "おニャン子クラブ", t: "セーラー服を脱がさないで" },
+  { y: 1986, a: "1986オメガトライブ", t: "君は1000%" },
+  { y: 1986, a: "中森明菜", t: "DESIRE -情熱-" },
+  { y: 1986, a: "徳永英明", t: "レイニー ブルー" },
+  { y: 1986, a: "荻野目洋子", t: "ダンシング・ヒーロー (Eat You Up)" },
+  { y: 1987, a: "TM NETWORK", t: "Get Wild" },
+  { y: 1987, a: "井上陽水", t: "リバーサイドホテル" },
+  { y: 1987, a: "BOØWY", t: "MARIONETTE" },
+  { y: 1987, a: "瀬川瑛子", t: "命くれない" },
+  { y: 1988, a: "光GENJI", t: "パラダイス銀河" },
+  { y: 1988, a: "久保田利伸", t: "You were mine" },
+  { y: 1988, a: "長渕剛", t: "乾杯" },
+  { y: 1988, a: "工藤静香", t: "MUGO・ん…色っぽい" },
+  { y: 1989, a: "プリンセス プリンセス", t: "Diamonds" },
+  { y: 1989, a: "Wink", t: "淋しい熱帯魚" },
+  { y: 1989, a: "UNICORN", t: "大迷惑" },
+  { y: 1989, a: "X", t: "紅" },
+
+  // 1990s
+  { y: 1990, a: "B.B.クィーンズ", t: "おどるポンポコリン" },
+  { y: 1990, a: "KAN", t: "愛は勝つ" },
+  { y: 1990, a: "サザンオールスターズ", t: "真夏の果実" },
+  { y: 1990, a: "LINDBERG", t: "今すぐKiss Me" },
+  { y: 1990, a: "たま", t: "さよなら人類" },
+  { y: 1991, a: "小田和正", t: "ラブ・ストーリーは突然に" },
+  { y: 1991, a: "CHAGE and ASKA", t: "SAY YES" },
+  { y: 1991, a: "槇原敬之", t: "どんなときも。" },
+  { y: 1991, a: "ZARD", t: "Good-bye My Loneliness" },
+  { y: 1991, a: "尾崎豊", t: "I LOVE YOU" },
+  { y: 1992, a: "米米CLUB", t: "君がいるだけで" },
+  { y: 1992, a: "B'z", t: "BLOWIN'" },
+  { y: 1992, a: "大事MANブラザーズバンド", t: "それが大事" },
+  { y: 1992, a: "中山美穂 & WANDS", t: "世界中の誰よりきっと" },
+  { y: 1992, a: "平松愛理", t: "部屋とYシャツと私" },
+  { y: 1993, a: "ZARD", t: "負けないで" },
+  { y: 1993, a: "CHAGE and ASKA", t: "YAH YAH YAH" },
+  { y: 1993, a: "THE 虎舞竜", t: "ロード" },
+  { y: 1993, a: "WANDS", t: "世界が終るまでは…" },
+  { y: 1993, a: "松任谷由実", t: "真夏の夜の夢" },
+  { y: 1994, a: "篠原涼子 with t.komuro", t: "恋しさと せつなさと 心強さと" },
+  { y: 1994, a: "Mr.Children", t: "innocent world" },
+  { y: 1994, a: "trf", t: "survival dAnce ~no no cry more~" },
+  { y: 1994, a: "Mr.Children", t: "Tomorrow never knows" },
+  { y: 1994, a: "広瀬香美", t: "ロマンスの神様" },
+  { y: 1995, a: "高橋洋子", t: "残酷な天使のテーゼ" },
+  { y: 1995, a: "スピッツ", t: "ロビンソン" },
+  { y: 1995, a: "H Jungle with t", t: "WOW WAR TONIGHT〜時には起こせよムーヴメント" },
+  { y: 1995, a: "DREAMS COME TRUE", t: "LOVE LOVE LOVE" },
+  { y: 1995, a: "岡本真夜", t: "TOMORROW" },
+  { y: 1995, a: "MY LITTLE LOVER", t: "Hello, Again 〜昔からある場所〜" },
+  { y: 1996, a: "安室奈美恵", t: "Don't wanna cry" },
+  { y: 1996, a: "PUFFY", t: "アジアの純真" },
+  { y: 1996, a: "T.M.Revolution", t: "HEART OF SWORD〜夜明け前〜" },
+  { y: 1996, a: "スピッツ", t: "チェリー" },
+  { y: 1996, a: "Mr.Children", t: "名もなき詩" },
+  { y: 1996, a: "globe", t: "DEPARTURES" },
+  { y: 1997, a: "KinKi Kids", t: "硝子の少年" },
+  { y: 1997, a: "GLAY", t: "HOWEVER" },
+  { y: 1997, a: "L'Arc〜en〜Ciel", t: "虹" },
+  { y: 1997, a: "安室奈美恵", t: "CAN YOU CELEBRATE?" },
+  { y: 1997, a: "Every Little Thing", t: "Time goes by" },
+  { y: 1997, a: "SPEED", t: "White Love" },
+  { y: 1998, a: "宇多田ヒカル", t: "Automatic" },
+  { y: 1998, a: "GLAY", t: "誘惑" },
+  { y: 1998, a: "モーニング娘。", t: "抱いてHOLD ON ME!" },
+  { y: 1998, a: "L'Arc〜en〜Ciel", t: "HONEY" },
+  { y: 1998, a: "ブラックビスケッツ", t: "Timing" },
+  { y: 1998, a: "ゆず", t: "夏色" },
+  { y: 1999, a: "嵐", t: "A・RA・SHI" },
+  { y: 1999, a: "宇多田ヒカル", t: "First Love" },
+  { y: 1999, a: "椎名林檎", t: "本能" },
+  { y: 1999, a: "モーニング娘。", t: "LOVEマシーン" },
+  { y: 1999, a: "GLAY", t: "Winter,again" },
+  { y: 1999, a: "Dragon Ash", t: "Let yourself go, Let myself go" },
+
+  // 2000s
+  { y: 2000, a: "サザンオールスターズ", t: "TSUNAMI" },
+  { y: 2000, a: "SMAP", t: "らいおんハート" },
+  { y: 2000, a: "Whiteberry", t: "夏祭り" },
+  { y: 2000, a: "福山雅治", t: "桜坂" },
+  { y: 2000, a: "MISIA", t: "Everything" },
+  { y: 2000, a: "ポルノグラフィティ", t: "サウダージ" },
+  { y: 2001, a: "MONGOL800", t: "小さな恋のうた" },
+  { y: 2001, a: "浜崎あゆみ", t: "M" },
+  { y: 2001, a: "キリンジ", t: "エイリアンズ" },
+  { y: 2001, a: "CHEMISTRY", t: "PIECES OF A DREAM" },
+  { y: 2001, a: "宇多田ヒカル", t: "Can You Keep A Secret?" },
+  { y: 2001, a: "ポルノグラフィティ", t: "アゲハ蝶" },
+  { y: 2002, a: "中島美嘉", t: "雪の華" },
+  { y: 2002, a: "元ちとせ", t: "ワダツミの木" },
+  { y: 2002, a: "浜崎あゆみ", t: "Voyage" },
+  { y: 2002, a: "BUMP OF CHICKEN", t: "天体観測" },
+  { y: 2002, a: "島谷ひとみ", t: "亜麻色の髪の乙女" },
+  { y: 2003, a: "SMAP", t: "世界に一つだけの花" },
+  { y: 2003, a: "一青窈", t: "ハナミズキ" },
+  { y: 2003, a: "森山直太朗", t: "さくら (独唱)" },
+  { y: 2003, a: "大塚愛", t: "さくらんぼ" },
+  { y: 2003, a: "ロードオブメジャー", t: "大切なもの" },
+  { y: 2004, a: "ORANGE RANGE", t: "花" },
+  { y: 2004, a: "平井堅", t: "瞳をとじて" },
+  { y: 2004, a: "ケツメイシ", t: "さくら" },
+  { y: 2004, a: "Mr.Children", t: "Sign" },
+  { y: 2004, a: "マツケンサンバII", t: "松平健" },
+  { y: 2004, a: "AI", t: "Story" },
+  { y: 2005, a: "レミオロメン", t: "粉雪" },
+  { y: 2005, a: "Def Tech", t: "My Way" },
+  { y: 2005, a: "修二と彰", t: "青春アミーゴ" },
+  { y: 2005, a: "コブクロ", t: "桜" },
+  { y: 2005, a: "中島美嘉", t: "GLAMOROUS SKY" },
+  { y: 2006, a: "絢香", t: "三日月" },
+  { y: 2006, a: "Aqua Timez", t: "決意の朝に" },
+  { y: 2006, a: "SEAMO", t: "ルパン・ザ・ファイヤー" },
+  { y: 2006, a: "スキマスイッチ", t: "全力少年" },
+  { y: 2006, a: "湘南乃風", t: "純恋歌" },
+  { y: 2007, a: "Perfume", t: "ポリリズム" },
+  { y: 2007, a: "コブクロ", t: "蕾" },
+  { y: 2007, a: "嵐", t: "Love so sweet" },
+  { y: 2007, a: "秋川雅史", t: "千の風になって" },
+  { y: 2007, a: "Mr.Children", t: "しるし" },
+  { y: 2008, a: "GReeeeN", t: "キセキ" },
+  { y: 2008, a: "青山テルマ feat. SoulJa", t: "そばにいるね" },
+  { y: 2008, a: "秦基博", t: "鱗" },
+  { y: 2008, a: "嵐", t: "One Love" },
+  { y: 2008, a: "Mr.Children", t: "HANABI" },
+  { y: 2009, a: "いきものがかり", t: "YELL" },
+  { y: 2009, a: "Superfly", t: "愛をこめて花束を" },
+  { y: 2009, a: "EXILE", t: "Ti Amo" },
+  { y: 2009, a: "JUJU with JAY'ED", t: "明日がくるなら" },
+  { y: 2009, a: "flumpool", t: "星に願いを" },
+
+  // 2010s
+  { y: 2010, a: "AKB48", t: "ヘビーローテーション" },
+  { y: 2010, a: "植村花菜", t: "トイレの神様" },
+  { y: 2010, a: "いきものがかり", t: "ありがとう" },
+  { y: 2010, a: "西野カナ", t: "会いたくて 会いたくて" },
+  { y: 2010, a: "嵐", t: "Monster" },
+  { y: 2011, a: "薫と友樹、たまにムック。", t: "マル・マル・モリ・モリ!" },
+  { y: 2011, a: "AKB48", t: "フライングゲット" },
+  { y: 2011, a: "斉藤和義", t: "やさしくなりたい" },
+  { y: 2011, a: "サカナクション", t: "ルーキー" },
+  { y: 2011, a: "福山雅治", t: "家族になろうよ" },
+  { y: 2012, a: "ゴールデンボンバー", t: "女々しくて" },
+  { y: 2012, a: "きゃりーぱみゅぱみゅ", t: "つけまつける" },
+  { y: 2012, a: "SEKAI NO OWARI", t: "RPG" },
+  { y: 2012, a: "ONE OK ROCK", t: "The Beginning" },
+  { y: 2012, a: "家入レオ", t: "Shine" },
+  { y: 2013, a: "AKB48", t: "恋するフォーチュンクッキー" },
+  { y: 2013, a: "サカナクション", t: "ミュージック" },
+  { y: 2013, a: "きゃりーぱみゅぱみゅ", t: "にんじゃりばんばん" },
+  { y: 2013, a: "Linked Horizon", t: "紅蓮の弓矢" },
+  { y: 2013, a: "ゆず", t: "雨のち晴レルヤ" },
+  { y: 2014, a: "ゲスの極み乙女。", t: "私以外私じゃないの" },
+  { y: 2014, a: "秦基博", t: "ひまわりの約束" },
+  { y: 2014, a: "SEKAI NO OWARI", t: "Dragon Night" },
+  { y: 2014, a: "西野カナ", t: "Darling" },
+  { y: 2014, a: "back number", t: "高嶺の花子さん" },
+  { y: 2015, a: "三代目 J SOUL BROTHERS from EXILE TRIBE", t: "R.Y.U.S.E.I." },
+  { y: 2015, a: "back number", t: "クリスマスソング" },
+  { y: 2015, a: "サカナクション", t: "新宝島" },
+  { y: 2015, a: "星野源", t: "SUN" },
+  { y: 2015, a: "浦島太郎 (桐谷健太)", t: "海の声" },
+  { y: 2016, a: "星野源", t: "恋" },
+  { y: 2016, a: "RADWIMPS", t: "前前前世" },
+  { y: 2016, a: "欅坂46", t: "サイレントマジョリティー" },
+  { y: 2016, a: "ピコ太郎", t: "PPAP (ペンパイナッポーアッポーペン)" },
+  { y: 2016, a: "宇多田ヒカル", t: "花束を君に" },
+  { y: 2017, a: "DAOKO×米津玄師", t: "打上花火" },
+  { y: 2017, a: "乃木坂46", t: "インフルエンサー" },
+  { y: 2017, a: "荻野目洋子", t: "ダンシング・ヒーロー (Eat You Up)" },
+  { y: 2017, a: "米津玄師", t: "ピースサイン" },
+  { y: 2017, a: "WANIMA", t: "やってみよう" },
+  { y: 2018, a: "米津玄師", t: "Lemon" },
+  { y: 2018, a: "あいみょん", t: "マリーゴールド" },
+  { y: 2018, a: "DA PUMP", t: "U.S.A." },
+  { y: 2018, a: "MISIA", t: "アイノカタチ feat. HIDE (GReeeeN)" },
+  { y: 2018, a: "菅田将暉", t: "さよならエレジー" },
+  { y: 2019, a: "Official髭男dism", t: "Pretender" },
+  { y: 2019, a: "King Gnu", t: "白日" },
+  { y: 2019, a: "LiSA", t: "紅蓮華" },
+  { y: 2019, a: "菅田将暉", t: "まちがいさがし" },
+  { y: 2019, a: "Foorin", t: "パプリカ" },
+
+  // 2020s
+  { y: 2020, a: "YOASOBI", t: "夜に駆ける" },
+  { y: 2020, a: "瑛人", t: "香水" },
+  { y: 2020, a: "DISH//", t: "猫" },
+  { y: 2020, a: "NiziU", t: "Make you happy" },
+  { y: 2020, a: "LiSA", t: "炎" },
+  { y: 2020, a: "米津玄師", t: "感電" },
+  { y: 2020, a: "藤井 風", t: "きらり" },
+  { y: 2021, a: "優里", t: "ドライフラワー" },
+  { y: 2021, a: "Ado", t: "うっせぇわ" },
+  { y: 2021, a: "Awesome City Club", t: "勿忘" },
+  { y: 2021, a: "YOASOBI", t: "怪物" },
+  { y: 2021, a: "Official髭男dism", t: "Cry Baby" },
+  { y: 2021, a: "back number", t: "水平線" },
+  { y: 2021, a: "マカロニえんぴつ", t: "なんでもないよ、" },
+  { y: 2022, a: "Ado", t: "新時代" },
+  { y: 2022, a: "Official髭男dism", t: "Subtitle" },
+  { y: 2022, a: "Vaundy", t: "怪獣の花唄" },
+  { y: 2022, a: "SEKAI NO OWARI", t: "Habit" },
+  { y: 2022, a: "米津玄師", t: "KICK BACK" },
+  { y: 2022, a: "Mrs. GREEN APPLE", t: "ダンスホール" },
+  { y: 2022, a: "Tani Yuuki", t: "W/X/Y" },
+  { y: 2023, a: "YOASOBI", t: "アイドル" },
+  { y: 2023, a: "tuki.", t: "晩餐歌" },
+  { y: 2023, a: "Mrs. GREEN APPLE", t: "ケセラセラ" },
+  { y: 2023, a: "新しい学校のリーダーズ", t: "オトナブルー" },
+  { y: 2023, a: "スピッツ", t: "美しい鰭" },
+  { y: 2023, a: "imase", t: "NIGHT DANCER" },
+  { y: 2023, a: "キタニタツヤ", t: "青のすみか" },
+  { y: 2024, a: "Creepy Nuts", t: "Bling-Bang-Bang-Born" },
+  { y: 2024, a: "Mrs. GREEN APPLE", t: "ライラック" },
+  { y: 2024, a: "こっちのけんと", t: "はいよろこんで" },
+  { y: 2024, a: "Omoinotake", t: "幾億光年" },
+  { y: 2024, a: "ILLIT", t: "Magnetic" },
+  { y: 2024, a: "米津玄師", t: "さよーならまたいつか!" },
+  { y: 2024, a: "Vaundy", t: "タイムパラドックス" },
+  { y: 2025, a: "Mrs. GREEN APPLE", t: "ダーリン" },
+  { y: 2025, a: "米津玄師", t: "Plazma" },
+  { y: 2025, a: "サカナクション", t: "怪獣" },
+
+  // 追加精査済み邦楽ヒット（年代バランス補強・重複なし）
+  { y: 1973, a: "荒井由実", t: "ひこうき雲" },
+  { y: 1974, a: "フィンガー5", t: "学園天国" },
+  { y: 1975, a: "バンバン", t: "『いちご白書』をもう一度" },
+  { y: 1976, a: "丸山圭子", t: "どうぞこのまま" },
+  { y: 1977, a: "狩人", t: "あずさ2号" },
+  { y: 1978, a: "渡辺真知子", t: "かもめが翔んだ日" },
+  { y: 1979, a: "オフコース", t: "さよなら" },
+  { y: 1980, a: "シャネルズ", t: "ランナウェイ" },
+  { y: 1981, a: "近藤真彦", t: "スニーカーぶる〜す" },
+  { y: 1982, a: "薬師丸ひろ子", t: "セーラー服と機関銃" },
+  { y: 1983, a: "ラッツ&スター", t: "め組のひと" },
+  { y: 1984, a: "吉川晃司", t: "モニカ" },
+  { y: 1985, a: "斉藤由貴", t: "卒業" },
+  { y: 1986, a: "渡辺美里", t: "My Revolution" },
+  { y: 1987, a: "小泉今日子", t: "木枯しに抱かれて" },
+  { y: 1988, a: "B'z", t: "だからその手を離して" },
+  { y: 1989, a: "COMPLEX", t: "BE MY BABY" },
+  { y: 1990, a: "THE BLUE HEARTS", t: "情熱の薔薇" },
+  { y: 1991, a: "ZOO", t: "Choo Choo TRAIN" },
+  { y: 1992, a: "工藤静香", t: "慟哭" },
+  { y: 1993, a: "access", t: "MOONSHINE DANCE" },
+  { y: 1994, a: "大黒摩季", t: "あなただけ見つめてる" },
+  { y: 1995, a: "シャ乱Q", t: "シングルベッド" },
+  { y: 1996, a: "華原朋美", t: "I'm proud" },
+  { y: 1997, a: "河村隆一", t: "Glass" },
+  { y: 1998, a: "the brilliant green", t: "There will be love there -愛のある場所-" },
+  { y: 1999, a: "ポルノグラフィティ", t: "アポロ" },
+  { y: 2000, a: "倉木麻衣", t: "Love, Day After Tomorrow" },
+  { y: 2001, a: "ZONE", t: "secret base 〜君がくれたもの〜" },
+  { y: 2002, a: "柴咲コウ", t: "月のしずく" },
+  { y: 2003, a: "EXILE", t: "Choo Choo TRAIN" },
+  { y: 2004, a: "大塚愛", t: "プラネタリウム" },
+  { y: 2005, a: "BENNIE K", t: "Dreamland" },
+  { y: 2006, a: "アンジェラ・アキ", t: "手紙 〜拝啓 十五の君へ〜" },
+  { y: 2007, a: "GReeeeN", t: "愛唄" },
+  { y: 2008, a: "Perfume", t: "チョコレイト・ディスコ" },
+  { y: 2009, a: "ゆず", t: "虹" },
+  { y: 2010, a: "KARA", t: "ミスター" },
+  { y: 2011, a: "少女時代", t: "MR.TAXI" },
+  { y: 2012, a: "コブクロ", t: "紙飛行機" },
+  { y: 2013, a: "E-girls", t: "Follow Me" },
+  { y: 2014, a: "May J.", t: "Let It Go〜ありのままで〜" },
+  { y: 2015, a: "西野カナ", t: "トリセツ" },
+  { y: 2016, a: "AI", t: "みんながみんな英雄" },
+  { y: 2017, a: "TWICE", t: "TT -Japanese ver.-" },
+  { y: 2018, a: "あいみょん", t: "今夜このまま" },
+  { y: 2019, a: "Official髭男dism", t: "宿命" },
+  { y: 2020, a: "YOASOBI", t: "群青" },
+  { y: 2021, a: "Ado", t: "踊" },
+  { y: 2022, a: "緑黄色社会", t: "Mela!" },
+  { y: 2023, a: "MAN WITH A MISSION×milet", t: "絆ノ奇跡" },
+  { y: 2024, a: "Creepy Nuts", t: "オトノケ" }
+];
+
+const CLEAN_SONG_POOL = (() => {
+  const seen = new Set();
+  const list = [];
+  for (const item of SONG_POOL) {
+    if (!item || !item.t || !item.a) continue;
+    const yearVal = item.y ? Number(item.y) : null;
+    const titleVal = String(item.t).trim();
+    const artistVal = String(item.a).trim();
+    const key = `${artistVal}__${titleVal}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({
+      y: yearVal,
+      a: artistVal,
+      t: titleVal
+    });
+  }
+  return list;
+})();
+
+function formatSongInfo(song) {
+  if (!song) return '';
+  const yearPart = song.y ? `（${song.y}年）` : '';
+  return `「${song.t}」/ ${song.a}${yearPart}`;
+}
+
+// ============================================================================
+// 1.5 カルタワード一覧（歌詞に出やすい頻出ワードに厳選・難易度別点数）
+//     - 低点（1〜2点・超頻出）：君、僕、私、あなた、心、夢、愛、恋、涙、光、空、夜、今、声 など
+//     - 中点（3点・定番）：未来、約束、奇跡、瞬間、運命、季節、ふたり、ひとり、抱きしめる など
+//     - 高点（4〜5点・希少／一発逆転）：星座、群青、蜃気楼、さよなら、革命、花火、時計、羽 など
+// ============================================================================
+const KARUTA_WORD_DEFS = [
+  // --- 低点（1点・超頻出） ---
+  ...[
+    "君", "僕", "私", "あなた", "キミ", "心", "夢", "愛", "恋", "涙",
+    "光", "空", "夜", "今", "声", "手", "風", "星", "笑顔", "世界",
+    "明日", "今日", "歌", "言葉", "好き", "ずっと", "きっと", "もう"
+  ].map(w => ({ word: w, pts: 1, tier: 'low' })),
+
+  // --- 低点（2点・頻出） ---
+  ...[
+    "僕ら", "君と", "僕と", "瞳", "胸", "音", "街", "町", "道", "時",
+    "時間", "朝", "夏", "冬", "春", "秋", "月", "太陽", "闇", "影",
+    "気持ち", "想い", "優しい", "痛い", "悲しい", "嬉しい", "楽しい", "幸せ", "寂しい", "切ない",
+    "走る", "歩く", "飛ぶ", "見る", "聞く", "聴く", "探す", "見つける", "触れる", "守る",
+    "変わる", "始まる", "終わる", "生きる", "消える", "忘れる", "信じる", "願う", "祈る", "いつも"
+  ].map(w => ({ word: w, pts: 2, tier: 'low' })),
+
+  // --- 中点（3点・定番） ---
+  ...[
+    "未来", "約束", "奇跡", "瞬間", "運命", "季節", "ふたり", "ひとり", "抱きしめる", "秘密",
+    "嘘", "本当", "希望", "勇気", "孤独", "傷", "痛み", "海", "花", "雨",
+    "炎", "翼", "理由", "答え", "記憶", "思い出", "永遠", "世界中", "あの日", "この街",
+    "夜空", "青空", "星空", "流れ星", "届ける", "掴む", "離さない", "戦う", "超える", "目覚める"
+  ].map(w => ({ word: w, pts: 3, tier: 'mid' })),
+
+  // --- 高点（4〜5点・希少／一発逆転） ---
+  ...[
+    { word: "星座", pts: 4 },
+    { word: "群青", pts: 4 },
+    { word: "蜃気楼", pts: 5 },
+    { word: "さよなら", pts: 4 },
+    { word: "革命", pts: 5 },
+    { word: "花火", pts: 4 },
+    { word: "時計", pts: 4 },
+    { word: "羽", pts: 4 },
+    { word: "万華鏡", pts: 5 },
+    { word: "残像", pts: 4 },
+    { word: "月光", pts: 4 },
+    { word: "流星", pts: 4 },
+    { word: "虹", pts: 4 },
+    { word: "桜", pts: 4 },
+    { word: "雪", pts: 4 },
+    { word: "嵐", pts: 4 },
+    { word: "舞台", pts: 4 },
+    { word: "メロディ", pts: 4 },
+    { word: "リズム", pts: 4 },
+    { word: "キス", pts: 4 },
+    { word: "鼓動", pts: 4 },
+    { word: "愛してる", pts: 5 },
+    { word: "ありがとう", pts: 4 },
+    { word: "ごめんね", pts: 4 }
+  ].map(item => ({ word: item.word, pts: item.pts, tier: 'high' }))
+];
+
+const KARUTA_WORDS = (() => {
+  const seen = new Set();
+  const list = [];
+  for (const item of KARUTA_WORD_DEFS) {
+    const w = String(item.word || '').trim();
+    if (!w || seen.has(w)) continue;
+    seen.add(w);
+    list.push({
+      id: `w_${list.length + 1}`,
+      word: w,
+      pts: Number(item.pts) || 1,
+      tier: item.tier || 'low'
+    });
+  }
+  return list;
+})();
+
+const LOW_TIER_WORDS = KARUTA_WORDS.filter(w => w.tier === 'low');
+
+// ============================================================================
+// 2. 音量管理・効果音（Web Audio API）＆ Apple Music / iTunes プレビュー再生
+// ============================================================================
+let audioCtx = null;
+let volumeLevel = 0.4;
+let lastNonZeroVolume = 0.4;
+let isMuted = false;
+let previewAudio = null;
+let isPreviewPlaying = false;
+let isPreviewLoading = false;
+let latestSyncedPreviewUrl = null;
+
+function getEffectiveVolume() {
+  return isMuted ? 0 : Math.max(0, Math.min(1, volumeLevel));
+}
+
+function applyVolumeToUIAndAudio() {
+  const eff = getEffectiveVolume();
+  if (previewAudio) {
+    previewAudio.volume = eff;
+  }
+  const slider = document.getElementById('volume-slider');
+  const label = document.getElementById('volume-label');
+  const volIcon = document.getElementById('vol-slider-icon');
+  const headerMuteIcon = document.getElementById('icon-mute');
+  const headerMuteLabel = document.getElementById('label-mute');
+  const pct = Math.round(eff * 100);
+
+  if (slider) slider.value = String(pct);
+  if (label) label.textContent = `${pct}%`;
+
+  if (volIcon) {
+    if (eff === 0) volIcon.className = 'fa-solid fa-volume-xmark text-rose-600 text-sm';
+    else if (eff < 0.4) volIcon.className = 'fa-solid fa-volume-low text-amber-600 text-sm';
+    else volIcon.className = 'fa-solid fa-volume-high text-rose-600 text-sm';
+  }
+
+  if (headerMuteIcon && headerMuteLabel) {
+    if (eff === 0) {
+      headerMuteIcon.className = 'fa-solid fa-volume-xmark text-rose-600';
+      headerMuteLabel.textContent = 'ミュート中';
+    } else {
+      headerMuteIcon.className = 'fa-solid fa-volume-high text-emerald-600';
+      headerMuteLabel.textContent = '音声ON';
+    }
+  }
+}
+
+function setVolumeFromSlider(val) {
+  const num = Math.max(0, Math.min(100, Number(val) || 0));
+  volumeLevel = num / 100;
+  if (volumeLevel > 0) {
+    lastNonZeroVolume = volumeLevel;
+    isMuted = false;
+  } else {
+    isMuted = true;
+  }
+  applyVolumeToUIAndAudio();
+}
+
+function initAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function toggleMute() {
+  if (!isMuted && getEffectiveVolume() > 0) {
+    lastNonZeroVolume = volumeLevel;
+    isMuted = true;
+    if (previewAudio) previewAudio.volume = 0;
+  } else {
+    isMuted = false;
+    volumeLevel = lastNonZeroVolume > 0 ? lastNonZeroVolume : 0.4;
+    if (previewAudio) previewAudio.volume = getEffectiveVolume();
+  }
+  applyVolumeToUIAndAudio();
+  if (!isMuted) playSFX('tap');
+}
+
+function playSFX(kind) {
+  const eff = getEffectiveVolume();
+  if (eff <= 0) return;
+  try {
+    initAudioCtx();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const peak = 0.25 * eff;
+    if (kind === 'tap') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.06);
+      gain.gain.setValueAtTime(peak, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.start(now); osc.stop(now + 0.07);
+    } else if (kind === 'get') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880.0, now + 0.07);
+      gain.gain.setValueAtTime(peak * 1.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (kind === 'ng') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(120, now + 0.32);
+      gain.gain.setValueAtTime(peak * 1.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+      osc.start(now); osc.stop(now + 0.34);
+    } else if (kind === 'win') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle';
+        o.connect(g); g.connect(audioCtx.destination);
+        const t0 = now + idx * 0.12;
+        o.frequency.setValueAtTime(f, t0);
+        g.gain.setValueAtTime(peak, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.4);
+        o.start(t0); o.stop(t0 + 0.4);
+      });
+    }
+  } catch (e) {}
+}
+
+function stopLocalPreviewAudio() {
+  if (previewAudio) {
+    previewAudio.pause();
+    previewAudio.currentTime = 0;
+  }
+  isPreviewPlaying = false;
+  isPreviewLoading = false;
+  updatePlayButtonUI();
+}
+
+function normalizeStr(s) {
+  return String(s || '')
+    .replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .toLowerCase()
+    .replace(/[\s・〜~ー\-!'’".,?？!！()（）&＆/／『』「」×]/g, '');
+}
+
+const BANNED_VERSION_WORDS = [
+  'off vocal', 'offvocal', 'instrumental', 'karaoke', 'remix', 'remixed', 'mix', 'megamix',
+  'mashup', 'medley', 'live', 'cover', 'covered', 'tribute', 'version', 'ver.', 'ver ',
+  'tv size', 'tvサイズ', 'short ver', 'edit', 'dub', 'bootleg',
+  'オルゴール', 'music box', 'musicbox', 'acoustic', '8-bit', '8bit', 'piano', 'synth',
+  'sped up', 'slowed', 'カラオケ', 'インスト', 'リミックス', 'ミックス', 'メドレー',
+  'マッシュアップ', '弾き語り', 'カバー', '吹奏楽', '合唱', 'bgm', 'アレンジ', 'バージョン'
+];
+
+function hasBannedVersionToken(trackName, collectionName, originalArtist, originalTitle, resultArtist) {
+  const lowTrack = String(trackName || '').toLowerCase();
+  const lowCol = String(collectionName || '').toLowerCase();
+  const origT = String(originalTitle || '').toLowerCase();
+  const origA = String(originalArtist || '').toLowerCase();
+
+  for (const w of BANNED_VERSION_WORDS) {
+    if (lowTrack.includes(w) && !origT.includes(w)) return true;
+    if (lowCol.includes(w) && !origT.includes(w) && !origA.includes(w)) return true;
+  }
+
+  const rArtRaw = String(resultArtist || '').toLowerCase();
+  const collabSeparators = [' × ', ' x ', ' vs ', ' vs. ', ' with ', ' feat.', ' feat ', ' ft.', ' ft '];
+  for (const sep of collabSeparators) {
+    if (rArtRaw.includes(sep) && !origA.includes(sep.trim())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function queryItunesJsonp(searchTerm) {
+  return new Promise((resolve) => {
+    const callbackName = 'appleMusicCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+    const query = encodeURIComponent(searchTerm);
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      delete window[callbackName];
+    };
+
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        resolve([]);
+      }
+    }, 8000);
+
+    window[callbackName] = (data) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve((data && Array.isArray(data.results)) ? data.results : []);
+    };
+
+    script.src = `https://itunes.apple.com/search?term=${query}&media=music&entity=song&country=JP&limit=35&callback=${callbackName}`;
+    script.onerror = () => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        resolve([]);
+      }
+    };
+    document.body.appendChild(script);
+  });
+}
+
+function pickBestPreviewFromResults(results, artist, title) {
+  const normTitle = normalizeStr(title);
+  const normArtist = normalizeStr(artist);
+  if (!normTitle || !normArtist) return null;
+
+  let bestUrl = null;
+  let bestScore = -999;
+
+  for (const item of results) {
+    if (!item.previewUrl) continue;
+    if (hasBannedVersionToken(item.trackName, item.collectionName, artist, title, item.artistName)) {
+      continue;
+    }
+
+    const rTitle = normalizeStr(item.trackName);
+    const rArtist = normalizeStr(item.artistName);
+
+    const artistExact = rArtist === normArtist;
+    const artistIncludes = normArtist.length >= 2 && (rArtist.includes(normArtist) || normArtist.includes(rArtist));
+    if (!artistExact && !artistIncludes) continue;
+
+    const titleExact = rTitle === normTitle;
+    const titleStartsWith = rTitle.startsWith(normTitle) && rTitle.length <= normTitle.length + 4;
+    const titleIncludes = normTitle.length >= 2 && rTitle.includes(normTitle);
+    if (!titleExact && !titleStartsWith && !titleIncludes) continue;
+
+    let score = 0;
+    if (artistExact) score += 20;
+    else if (artistIncludes) score += 8;
+
+    if (titleExact) score += 20;
+    else if (titleStartsWith) score += 10;
+    else if (titleIncludes) score += 2;
+
+    if (/[（(【\[]/.test(String(item.trackName || '')) && !/[（(【\[]/.test(String(title || ''))) {
+      score -= 8;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestUrl = item.previewUrl;
+    }
+  }
+  return bestUrl;
+}
+
+async function searchApplePreviewUrl(artist, title) {
+  const firstResults = await queryItunesJsonp(`${artist} ${title}`);
+  const firstMatch = pickBestPreviewFromResults(firstResults, artist, title);
+  if (firstMatch) return firstMatch;
+
+  const secondResults = await queryItunesJsonp(`${title} ${artist}`);
+  const secondMatch = pickBestPreviewFromResults(secondResults, artist, title);
+  if (secondMatch) return secondMatch;
+
+  return null;
+}
+
+function isSyncPlaybackMode() {
+  return Boolean(viewState && viewState.playbackMode === 'sync');
+}
+
+function handlePlayButtonClick() {
+  if (isSyncPlaybackMode()) {
+    if (isPreviewPlaying) {
+      if (isHost) {
+        sendAction({ type: 'REQUEST_SYNC_STOP' });
+      } else {
+        stopLocalPreviewAudio();
+      }
+      return;
+    }
+    if (isPreviewLoading) return;
+
+    if (isHost) {
+      isPreviewLoading = true;
+      updatePlayButtonUI();
+      sendAction({ type: 'REQUEST_SYNC_PLAY' });
+    } else if (latestSyncedPreviewUrl) {
+      startLocalPreviewUrl(latestSyncedPreviewUrl, false);
+    } else {
+      showToast('ホストが「全員で再生」を押すと全員同時に曲が流れます。', 'info', 3000);
+    }
+    return;
+  }
+
+  if (isPreviewPlaying) {
+    stopLocalPreviewAudio();
+    return;
+  }
+  if (isPreviewLoading) return;
+
+  isPreviewLoading = true;
+  updatePlayButtonUI();
+  requestIndividualPreviewUrl();
+}
+
+function startLocalPreviewUrl(url, isAutoSyncFromPeer) {
+  isPreviewLoading = false;
+  latestSyncedPreviewUrl = url;
+
+  if (!url) {
+    updatePlayButtonUI();
+    showToast('該当するオリジナル音源が見つかりませんでした。「曲スキップ（音源なし/別曲）」で次の曲へ進めます。', 'warn');
+    return;
+  }
+
+  stopLocalPreviewAudio();
+  previewAudio = new Audio(url);
+  previewAudio.volume = getEffectiveVolume();
+  previewAudio.onended = () => {
+    isPreviewPlaying = false;
+    updatePlayButtonUI();
+  };
+  previewAudio.onerror = () => {
+    isPreviewPlaying = false;
+    updatePlayButtonUI();
+    showToast('音声の再生に失敗しました。「曲スキップ（音源なし/別曲）」も使えます。', 'error');
+  };
+
+  previewAudio.play().then(() => {
+    isPreviewPlaying = true;
+    updatePlayButtonUI();
+  }).catch(() => {
+    isPreviewPlaying = false;
+    updatePlayButtonUI();
+    if (isAutoSyncFromPeer) {
+      showToast('同時再生がブロックされました。「曲を再生する」を押すと再生できます。', 'warn', 4500);
+    } else {
+      showToast('再生できませんでした。もう一度押してください。', 'warn');
+    }
+  });
+}
+
+function updatePlayButtonUI() {
+  const disc = document.getElementById('disc-icon');
+  const label = document.getElementById('play-btn-label');
+  if (disc) {
+    if (isPreviewPlaying) disc.classList.add('spin-slow');
+    else disc.classList.remove('spin-slow');
+  }
+  if (label) {
+    if (isPreviewLoading) {
+      label.textContent = '音源を検索中...';
+    } else if (isSyncPlaybackMode()) {
+      if (isPreviewPlaying) label.textContent = isHost ? '全員停止' : '自分だけ停止';
+      else label.textContent = isHost ? '全員で再生' : '曲を再生する';
+    } else {
+      label.textContent = isPreviewPlaying ? '再生ストップ' : '曲を再生する';
+    }
+  }
+}
+
+// ============================================================================
+// 3. PeerJS P2P 通信＆ホスト権威型ステート
+// ============================================================================
+const ROOM_PREFIX = 'karuta-online-v5-';
+let peer = null;
+let myId = null;
+let myName = '';
+let isHost = false;
+let roomCode = '';
+let hostConn = null;
+let clientConns = {};
+
+let masterState = null;
+let cachedPreviewUrl = null;
+let cachedPreviewChecked = false;
+let viewState = null;
+let lastNotifiedSeq = 0;
+let lastEventSeq = 0;
+let megaPopupTimer = null;
+
+const OTETSUKI_MODES = {
+  undo_minus: {
+    label: '直前の獲得取消 ＋ マイナス1点',
+    desc: '直近に取った札を取り消して場に戻し、さらに1点減点'
+  },
+  minus_one: {
+    label: 'マイナス1点（減点のみ）',
+    desc: '取った札はそのまま、スコアを1点減点'
+  },
+  confiscate_one: {
+    label: '獲得済みカード1枚没収',
+    desc: '持っている獲得カードの中から最新の1枚を没収'
+  },
+  lockout_5s: {
+    label: '5秒間タッチ禁止（お手つき休み）',
+    desc: '5秒間カードを取れなくなる（ペナルティ通知）'
+  },
+  notice_only: {
+    label: 'カウント＆全員通知のみ（減点なし）',
+    desc: 'お手つき回数を記録し、口頭やハウスルールで処理'
+  }
+};
+
+const NOTIFY_MODES = {
+  top_banner: {
+    label: '画面上部に常時表示バナー（履歴残る）',
+    desc: '誰がどの札を取ったかを盤面の上に大きく固定表示し続けます'
+  },
+  mega_popup: {
+    label: '画面中央にデカポップアップ表示',
+    desc: '札が取られた瞬間に画面中央へ大きなポップアップでドーンと表示します'
+  }
+};
+
+function showToast(msg, type = 'info', durationMs = 4000) {
+  const box = document.getElementById('toast-box');
+  const el = document.createElement('div');
+  const map = {
+    info: 'bg-stone-900 text-white',
+    success: 'bg-emerald-600 text-white',
+    warn: 'bg-amber-600 text-white',
+    error: 'bg-rose-600 text-white'
+  };
+  el.className = `${map[type] || map.info} px-4 py-3 rounded-2xl shadow-xl font-bold text-sm text-center transition-all duration-300`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => {
+    el.classList.add('opacity-0');
+    setTimeout(() => el.remove(), 300);
+  }, durationMs);
+}
+
+function triggerMegaPopup(ev) {
+  const layer = document.getElementById('mega-popup-layer');
+  if (!layer) return;
+  if (megaPopupTimer) {
+    clearTimeout(megaPopupTimer);
+    megaPopupTimer = null;
+  }
+
+  if (ev.kind === 'get') {
+    layer.innerHTML = `
+      <div class="mega-popup-anim bg-white/95 backdrop-blur-md border-4 border-emerald-500 rounded-3xl px-8 py-6 shadow-2xl text-center max-w-md w-full">
+        <div class="inline-block px-4 py-1 rounded-full bg-emerald-600 text-white text-sm font-black mb-2">
+          <i class="fa-solid fa-bolt mr-1"></i>GET!!
+        </div>
+        <div class="text-2xl sm:text-3xl font-black text-stone-900 truncate">
+          ${esc(ev.playerName)}
+        </div>
+        <div class="my-3 py-3 px-4 rounded-2xl bg-amber-50 border-2 border-amber-300">
+          <div class="text-3xl sm:text-4xl font-black text-rose-600 break-words">
+            「${esc(ev.word)}」
+          </div>
+          <div class="text-sm font-black text-emerald-700 mt-1">+${ev.pts} 点</div>
+        </div>
+      </div>
+    `;
+  } else if (ev.kind === 'otetsuki') {
+    layer.innerHTML = `
+      <div class="mega-popup-anim bg-rose-950/95 backdrop-blur-md border-4 border-rose-500 rounded-3xl px-8 py-6 shadow-2xl text-center max-w-md w-full text-white">
+        <div class="inline-block px-4 py-1 rounded-full bg-rose-600 text-white text-sm font-black mb-2">
+          <i class="fa-solid fa-hand mr-1"></i>お手つき！
+        </div>
+        <div class="text-2xl sm:text-3xl font-black truncate">
+          ${esc(ev.playerName)}
+        </div>
+        <div class="mt-2 text-base font-bold text-rose-200">
+          ${esc(ev.detail || 'お手つき申告')}
+        </div>
+      </div>
+    `;
+  }
+
+  megaPopupTimer = setTimeout(() => {
+    layer.innerHTML = '';
+  }, 2450);
+}
+
+function copyRoomCode() {
+  if (!roomCode) return;
+  navigator.clipboard.writeText(roomCode).then(() => {
+    playSFX('tap');
+    showToast(`合言葉「${roomCode}」をコピーしました`, 'success', 2500);
+  });
+}
+
+function openRules() {
+  playSFX('tap');
+  const m = document.getElementById('rules-modal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+function closeRules() {
+  playSFX('tap');
+  const m = document.getElementById('rules-modal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+function openOtetsukiModal() {
+  if (!viewState || viewState.phase !== 'PLAYING') return;
+  playSFX('tap');
+  const listEl = document.getElementById('otetsuki-player-list');
+  listEl.innerHTML = viewState.players.map(p => `
+    <button type="button" onclick="submitOtetsuki('${p.id}')"
+      class="w-full p-3.5 rounded-2xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-600 hover:text-white hover:border-rose-600 text-stone-900 font-black text-left flex items-center justify-between transition active:scale-95">
+      <span>${esc(p.name)} ${p.id === myId ? '（自分）' : ''}</span>
+      <span class="text-xs opacity-80">現在 ${calcPlayerScore(p)}点 / お手つき ${p.otetsukiCount}回</span>
+    </button>
+  `).join('');
+  const m = document.getElementById('otetsuki-modal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+function closeOtetsukiModal() {
+  const m = document.getElementById('otetsuki-modal');
+  m.classList.add('hidden'); m.classList.remove('flex');
+}
+
+function submitOtetsuki(targetId) {
+  closeOtetsukiModal();
+  sendAction({ type: 'OTETSUKI', targetId });
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function broadcastToAll(payload) {
+  if (!isHost) return;
+  Object.values(clientConns).forEach(conn => {
+    if (conn.open) conn.send(payload);
+  });
+}
+
+function handlePeerMessage(msg) {
+  if (msg.type === 'SYNC_STATE') {
+    const prevPhase = viewState ? viewState.phase : null;
+    viewState = msg.state;
+    onStateSynced(prevPhase, viewState);
+    renderAll();
+  } else if (msg.type === 'SYNC_PLAY') {
+    isPreviewLoading = false;
+    latestSyncedPreviewUrl = msg.url;
+    startLocalPreviewUrl(msg.url, msg.actorId !== myId);
+  } else if (msg.type === 'SYNC_STOP') {
+    stopLocalPreviewAudio();
+  } else if (msg.type === 'PREVIEW_URL_INDIVIDUAL') {
+    startLocalPreviewUrl(msg.url, false);
+  } else if (msg.type === 'ERR') {
+    isPreviewLoading = false;
+    updatePlayButtonUI();
+    playSFX('ng');
+    showToast(msg.text, 'error');
+  }
+}
+
+function createRoom() {
+  const nick = document.getElementById('nick-input').value.trim();
+  const code = document.getElementById('code-input').value.trim();
+  if (!nick) { playSFX('ng'); showToast('ニックネームを入力してください', 'error'); return; }
+  if (code.length < 1) { playSFX('ng'); showToast('合言葉を1文字以上入力してください', 'error'); return; }
+
+  playSFX('tap');
+  myName = nick;
+  roomCode = code;
+  isHost = true;
+
+  peer = new Peer(ROOM_PREFIX + encodeURIComponent(roomCode));
+  peer.on('open', (id) => {
+    myId = id;
+    masterState = {
+      roomCode,
+      hostId: myId,
+      phase: 'LOBBY',
+      boardSize: 24,
+      targetScore: 15,
+      maxSongs: 5,
+      otetsukiMode: 'undo_minus',
+      notifyMode: 'top_banner',
+      playbackMode: 'sync',
+      players: [{
+        id: myId,
+        name: myName,
+        captured: [],
+        penaltyPoints: 0,
+        otetsukiCount: 0,
+        lockedUntil: 0
+      }],
+      boardSlots: [],
+      wordDeck: [],
+      songDeck: [],
+      songNumber: 0,
+      currentSong: null,
+      previewNotFound: false,
+      lastSkipNotice: null,
+      lastEvent: null,
+      recentEvents: [],
+      winnerIds: []
+    };
+    broadcastState();
+    showToast(`合言葉「${roomCode}」で部屋を作成しました`, 'success', 2500);
+  });
+
+  peer.on('connection', (conn) => {
+    conn.on('open', () => { clientConns[conn.peer] = conn; });
+    conn.on('data', (msg) => handleAction(conn.peer, msg));
+    conn.on('close', () => {
+      delete clientConns[conn.peer];
+      if (masterState && masterState.phase === 'LOBBY') {
+        masterState.players = masterState.players.filter(p => p.id !== conn.peer);
+        broadcastState();
+      }
+    });
+  });
+
+  peer.on('error', (err) => {
+    playSFX('ng');
+    showToast(err.type === 'unavailable-id' ? 'その合言葉は既に使われています' : `接続エラー: ${err.type}`, 'error');
+  });
+}
+
+function joinRoom() {
+  const nick = document.getElementById('nick-input').value.trim();
+  const code = document.getElementById('code-input').value.trim();
+  if (!nick) { playSFX('ng'); showToast('ニックネームを入力してください', 'error'); return; }
+  if (code.length < 1) { playSFX('ng'); showToast('合言葉を1文字以上入力してください', 'error'); return; }
+
+  playSFX('tap');
+  myName = nick;
+  roomCode = code;
+  isHost = false;
+
+  peer = new Peer();
+  peer.on('open', (id) => {
+    myId = id;
+    hostConn = peer.connect(ROOM_PREFIX + encodeURIComponent(roomCode), { reliable: true });
+    hostConn.on('open', () => {
+      hostConn.send({ type: 'JOIN', name: myName });
+      showToast(`部屋「${roomCode}」に入室しました`, 'success', 2500);
+    });
+    hostConn.on('data', handlePeerMessage);
+  });
+
+  peer.on('error', (err) => {
+    playSFX('ng');
+    showToast(`入室できませんでした (${err.type})`, 'error');
+  });
+}
+
+function sendAction(payload) {
+  if (isHost) handleAction(myId, payload);
+  else if (hostConn && hostConn.open) hostConn.send(payload);
+}
+
+async function resolveCurrentPreviewOnHost() {
+  if (!masterState || !masterState.currentSong) return null;
+  if (!cachedPreviewChecked) {
+    cachedPreviewUrl = await searchApplePreviewUrl(masterState.currentSong.a, masterState.currentSong.t);
+    cachedPreviewChecked = true;
+    masterState.previewNotFound = !cachedPreviewUrl;
+    broadcastState();
+  }
+  return cachedPreviewUrl;
+}
+
+async function requestIndividualPreviewUrl() {
+  if (isHost) {
+    const url = await resolveCurrentPreviewOnHost();
+    startLocalPreviewUrl(url, false);
+  } else if (hostConn && hostConn.open) {
+    hostConn.send({ type: 'GET_PREVIEW_URL_INDIVIDUAL' });
+  }
+}
+
+function resetRoundAudioCache() {
+  cachedPreviewUrl = null;
+  cachedPreviewChecked = false;
+  latestSyncedPreviewUrl = null;
+  stopLocalPreviewAudio();
+  if (masterState && masterState.playbackMode === 'sync') {
+    broadcastToAll({ type: 'SYNC_STOP' });
+  }
+}
+
+function calcPlayerScore(p) {
+  const cardPts = (p.captured || []).reduce((sum, c) => sum + (c.pts || 1), 0);
+  return cardPts - (p.penaltyPoints || 0);
+}
+
+function makeMaskedState() {
+  return {
+    roomCode: masterState.roomCode,
+    hostId: masterState.hostId,
+    phase: masterState.phase,
+    boardSize: masterState.boardSize,
+    targetScore: masterState.targetScore,
+    maxSongs: masterState.maxSongs,
+    otetsukiMode: masterState.otetsukiMode,
+    notifyMode: masterState.notifyMode,
+    playbackMode: masterState.playbackMode,
+    players: masterState.players.map(p => ({
+      ...p,
+      captured: p.captured.map(c => ({ ...c }))
+    })),
+    boardSlots: masterState.boardSlots.map(slot => ({
+      index: slot.index,
+      card: slot.card ? { ...slot.card } : null,
+      takenBy: slot.takenBy ? { ...slot.takenBy } : null,
+      freshSeq: slot.freshSeq || 0
+    })),
+    wordDeckCount: masterState.wordDeck.length,
+    songDeckCount: masterState.songDeck.length,
+    songNumber: masterState.songNumber,
+    currentSong: masterState.currentSong ? { ...masterState.currentSong } : null,
+    previewNotFound: Boolean(masterState.previewNotFound),
+    lastSkipNotice: masterState.lastSkipNotice ? { ...masterState.lastSkipNotice } : null,
+    lastEvent: masterState.lastEvent ? { ...masterState.lastEvent } : null,
+    recentEvents: (masterState.recentEvents || []).map(e => ({ ...e })),
+    winnerIds: [...masterState.winnerIds]
+  };
+}
+
+function broadcastState() {
+  if (!isHost || !masterState) return;
+  const prevPhase = viewState ? viewState.phase : null;
+  viewState = makeMaskedState();
+  onStateSynced(prevPhase, viewState);
+  renderAll();
+
+  broadcastToAll({ type: 'SYNC_STATE', state: makeMaskedState() });
+}
+
+function onStateSynced(prevPhase, nextState) {
+  if (prevPhase !== nextState.phase) {
+    stopLocalPreviewAudio();
+    latestSyncedPreviewUrl = null;
+    const layer = document.getElementById('mega-popup-layer');
+    if (layer) layer.innerHTML = '';
+    if (nextState.phase === 'GAME_OVER') {
+      playSFX('win');
+      if (typeof confetti === 'function') confetti({ particleCount: 140, spread: 80, origin: { y: 0.6 } });
+    }
+  }
+
+  if (nextState.lastEvent && nextState.lastEvent.seq > lastEventSeq) {
+    lastEventSeq = nextState.lastEvent.seq;
+    if (nextState.lastEvent.kind === 'get') {
+      playSFX('get');
+    } else if (nextState.lastEvent.kind === 'otetsuki') {
+      playSFX('ng');
+    }
+
+    if (nextState.notifyMode === 'mega_popup' && nextState.phase === 'PLAYING') {
+      triggerMegaPopup(nextState.lastEvent);
+    } else if (nextState.lastEvent.kind === 'otetsuki') {
+      showToast(nextState.lastEvent.text, 'error', 4000);
+    }
+  }
+
+  if (nextState.lastSkipNotice && nextState.lastSkipNotice.seq > lastNotifiedSeq) {
+    lastNotifiedSeq = nextState.lastSkipNotice.seq;
+    stopLocalPreviewAudio();
+    latestSyncedPreviewUrl = null;
+    showToast(nextState.lastSkipNotice.text, 'warn', 5500);
+  }
+}
+
+// 低点ワードが枯渇しないよう、山札補充時は低点ワードを厚めに再投入する
+function buildRefillDeck() {
+  const onBoardIds = new Set(
+    masterState.boardSlots.filter(s => s.card).map(s => s.card.id)
+  );
+  const availLow = LOW_TIER_WORDS.filter(w => !onBoardIds.has(w.id));
+  const availOther = KARUTA_WORDS.filter(w => w.tier !== 'low' && !onBoardIds.has(w.id));
+
+  const combined = [
+    ...availLow,
+    ...LOW_TIER_WORDS,
+    ...LOW_TIER_WORDS,
+    ...availOther
+  ];
+  return shuffle(combined.length > 0 ? combined : KARUTA_WORDS);
+}
+
+function drawNextWordCard() {
+  if (masterState.wordDeck.length === 0) {
+    masterState.wordDeck = buildRefillDeck();
+  }
+  return masterState.wordDeck.pop();
+}
+
+function pushEventRecord(ev) {
+  masterState.lastEvent = ev;
+  if (!masterState.recentEvents) masterState.recentEvents = [];
+  masterState.recentEvents.unshift(ev);
+  if (masterState.recentEvents.length > 3) {
+    masterState.recentEvents.length = 3;
+  }
+}
+
+function finishGameByScore() {
+  const scores = masterState.players.map(p => calcPlayerScore(p));
+  const maxScore = Math.max(...scores);
+  masterState.winnerIds = masterState.players
+    .filter(p => calcPlayerScore(p) === maxScore)
+    .map(p => p.id);
+  masterState.phase = 'GAME_OVER';
+  resetRoundAudioCache();
+}
+
+let noticeCounter = 0;
+let eventCounter = 0;
+
+async function handleAction(senderId, msg) {
+  if (!isHost || !masterState) return;
+
+  switch (msg.type) {
+    case 'JOIN': {
+      if (masterState.phase !== 'LOBBY') {
+        const c = clientConns[senderId];
+        if (c) c.send({ type: 'ERR', text: 'すでにゲームが始まっています' });
+        return;
+      }
+      if (masterState.players.length >= 10) return;
+      masterState.players.push({
+        id: senderId,
+        name: String(msg.name || 'プレイヤー').slice(0, 12),
+        captured: [],
+        penaltyPoints: 0,
+        otetsukiCount: 0,
+        lockedUntil: 0
+      });
+      broadcastState();
+      break;
+    }
+
+    case 'SET_BOARD_SIZE': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      const allowed = [12, 16, 20, 24, 30, 36, 40, 48, 50];
+      const val = Number(msg.size);
+      if (allowed.includes(val)) {
+        masterState.boardSize = val;
+        broadcastState();
+      }
+      break;
+    }
+
+    case 'SET_TARGET_SCORE': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      const val = Math.max(5, Math.min(100, Number(msg.score) || 15));
+      masterState.targetScore = val;
+      broadcastState();
+      break;
+    }
+
+    case 'SET_MAX_SONGS': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      const val = Math.max(1, Math.min(30, Number(msg.songs) || 5));
+      masterState.maxSongs = val;
+      broadcastState();
+      break;
+    }
+
+    case 'SET_OTETSUKI_MODE': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      if (OTETSUKI_MODES[msg.mode]) {
+        masterState.otetsukiMode = msg.mode;
+        broadcastState();
+      }
+      break;
+    }
+
+    case 'SET_NOTIFY_MODE': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      if (NOTIFY_MODES[msg.mode]) {
+        masterState.notifyMode = msg.mode;
+        broadcastState();
+      }
+      break;
+    }
+
+    case 'SET_PLAYBACK_MODE': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      masterState.playbackMode = msg.mode === 'individual' ? 'individual' : 'sync';
+      broadcastState();
+      break;
+    }
+
+    case 'START': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'LOBBY') return;
+      if (CLEAN_SONG_POOL.length < 1) {
+        playSFX('ng');
+        showToast('曲リスト（SONG_POOL）に最低1曲以上追加してから開始してください！', 'error');
+        return;
+      }
+
+      masterState.players.forEach(p => {
+        p.captured = [];
+        p.penaltyPoints = 0;
+        p.otetsukiCount = 0;
+        p.lockedUntil = 0;
+      });
+
+      masterState.wordDeck = shuffle([
+        ...KARUTA_WORDS,
+        ...shuffle(LOW_TIER_WORDS),
+        ...shuffle(LOW_TIER_WORDS)
+      ]);
+      masterState.songDeck = shuffle(CLEAN_SONG_POOL);
+      masterState.songNumber = 1;
+      masterState.currentSong = masterState.songDeck.pop();
+      masterState.previewNotFound = false;
+      masterState.lastSkipNotice = null;
+      masterState.lastEvent = null;
+      masterState.recentEvents = [];
+      masterState.winnerIds = [];
+
+      eventCounter += 1;
+      masterState.boardSlots = [];
+      for (let i = 0; i < masterState.boardSize; i++) {
+        masterState.boardSlots.push({
+          index: i,
+          card: drawNextWordCard(),
+          takenBy: null,
+          freshSeq: eventCounter
+        });
+      }
+
+      resetRoundAudioCache();
+      masterState.phase = 'PLAYING';
+      broadcastState();
+      break;
+    }
+
+    case 'GET_PREVIEW_URL_INDIVIDUAL': {
+      if (!masterState.currentSong) return;
+      const url = await resolveCurrentPreviewOnHost();
+      const conn = clientConns[senderId];
+      if (conn && conn.open) {
+        conn.send({ type: 'PREVIEW_URL_INDIVIDUAL', url });
+      }
+      break;
+    }
+
+    case 'REQUEST_SYNC_PLAY': {
+      if (masterState.phase !== 'PLAYING' || !masterState.currentSong || masterState.playbackMode !== 'sync') return;
+      if (senderId !== masterState.hostId) return;
+
+      const url = await resolveCurrentPreviewOnHost();
+      const payload = { type: 'SYNC_PLAY', url, actorId: senderId };
+      handlePeerMessage(payload);
+      broadcastToAll(payload);
+      break;
+    }
+
+    case 'REQUEST_SYNC_STOP': {
+      if (masterState.playbackMode !== 'sync' || senderId !== masterState.hostId) return;
+      const payload = { type: 'SYNC_STOP', actorId: senderId };
+      handlePeerMessage(payload);
+      broadcastToAll(payload);
+      break;
+    }
+
+    case 'TAKE_CARD': {
+      if (masterState.phase !== 'PLAYING') return;
+      const player = masterState.players.find(p => p.id === senderId);
+      if (!player) return;
+
+      if (player.lockedUntil && Date.now() < player.lockedUntil) {
+        const c = clientConns[senderId];
+        if (c) c.send({ type: 'ERR', text: 'お手つきペナルティ中！数秒待ってください' });
+        if (senderId === myId) showToast('お手つきペナルティ中！数秒待ってください', 'error', 1800);
+        return;
+      }
+
+      const slotIdx = Number(msg.slotIndex);
+      const slot = masterState.boardSlots[slotIdx];
+      if (!slot || !slot.card || slot.takenBy) return;
+
+      const card = slot.card;
+      player.captured.push({
+        ...card,
+        slotIndex: slotIdx,
+        songTitle: masterState.currentSong ? masterState.currentSong.t : ''
+      });
+
+      slot.takenBy = {
+        id: player.id,
+        name: player.name
+      };
+
+      eventCounter += 1;
+      pushEventRecord({
+        seq: eventCounter,
+        kind: 'get',
+        playerId: player.id,
+        playerName: player.name,
+        word: card.word,
+        pts: card.pts,
+        text: `${player.name} が「${card.word}」（+${card.pts}点）を獲得！`
+      });
+
+      if (calcPlayerScore(player) >= masterState.targetScore) {
+        finishGameByScore();
+      }
+
+      broadcastState();
+      break;
+    }
+
+    case 'OTETSUKI': {
+      if (masterState.phase !== 'PLAYING') return;
+      const reporter = masterState.players.find(p => p.id === senderId);
+      const target = masterState.players.find(p => p.id === msg.targetId);
+      if (!reporter || !target) return;
+
+      target.otetsukiCount += 1;
+      const mode = masterState.otetsukiMode;
+      let detail = '';
+
+      if (mode === 'undo_minus') {
+        target.penaltyPoints += 1;
+        if (target.captured.length > 0) {
+          const lastCard = target.captured.pop();
+          const slot = masterState.boardSlots[lastCard.slotIndex];
+          if (slot && slot.takenBy && slot.takenBy.id === target.id && slot.card && slot.card.id === lastCard.id) {
+            slot.takenBy = null;
+            detail = `「${lastCard.word}」を場に戻し、-1点`;
+          } else {
+            detail = `-1点`;
+          }
+        } else {
+          detail = `-1点`;
+        }
+      } else if (mode === 'minus_one') {
+        target.penaltyPoints += 1;
+        detail = `-1点`;
+      } else if (mode === 'confiscate_one') {
+        if (target.captured.length > 0) {
+          const lost = target.captured.pop();
+          detail = `獲得札「${lost.word}」（${lost.pts}点）を没収`;
+        } else {
+          detail = `没収できる札なし（お手つき記録）`;
+        }
+      } else if (mode === 'lockout_5s') {
+        target.lockedUntil = Date.now() + 5000;
+        detail = `5秒間タッチ禁止`;
+      } else {
+        detail = `お手つきカウント +1`;
+      }
+
+      eventCounter += 1;
+      pushEventRecord({
+        seq: eventCounter,
+        kind: 'otetsuki',
+        playerId: target.id,
+        playerName: target.name,
+        detail,
+        text: `【お手つき】${target.name}（申告: ${reporter.name}）→ ${detail}`
+      });
+
+      broadcastState();
+      break;
+    }
+
+    case 'SKIP_SONG':
+    case 'NEXT_SONG': {
+      if (masterState.phase !== 'PLAYING') return;
+      if (senderId !== masterState.hostId) return;
+
+      const isNoAudioSkip = msg.type === 'SKIP_SONG';
+      const prevSong = masterState.currentSong;
+
+      eventCounter += 1;
+      let replacedCount = 0;
+      for (const slot of masterState.boardSlots) {
+        if (slot.takenBy) {
+          slot.card = drawNextWordCard();
+          slot.takenBy = null;
+          slot.freshSeq = eventCounter;
+          replacedCount += 1;
+        }
+      }
+
+      if (!isNoAudioSkip) {
+        if (masterState.songNumber >= masterState.maxSongs || masterState.songDeck.length === 0) {
+          finishGameByScore();
+          broadcastState();
+          return;
+        }
+        masterState.songNumber += 1;
+      } else {
+        if (masterState.songDeck.length === 0) {
+          finishGameByScore();
+          broadcastState();
+          return;
+        }
+      }
+
+      masterState.currentSong = masterState.songDeck.pop();
+      masterState.previewNotFound = false;
+
+      noticeCounter += 1;
+      const actionLabel = isNoAudioSkip ? '曲スキップ（音源なし/別曲）' : '次の曲へ';
+      const replaceMsg = replacedCount > 0 ? `取得済みの ${replacedCount} 枚を新しい札に更新しました` : `盤面はそのまま継続`;
+      masterState.lastSkipNotice = {
+        seq: noticeCounter,
+        text: `${actionLabel}：前の曲 ${formatSongInfo(prevSong)} ／ ${replaceMsg}`
+      };
+
+      resetRoundAudioCache();
+      broadcastState();
+      break;
+    }
+
+    case 'END_GAME_NOW': {
+      if (senderId !== masterState.hostId || masterState.phase !== 'PLAYING') return;
+      finishGameByScore();
+      broadcastState();
+      break;
+    }
+
+    case 'BACK_LOBBY': {
+      if (senderId !== masterState.hostId) return;
+      masterState.phase = 'LOBBY';
+      masterState.currentSong = null;
+      masterState.previewNotFound = false;
+      resetRoundAudioCache();
+      masterState.lastSkipNotice = null;
+      masterState.lastEvent = null;
+      masterState.recentEvents = [];
+      masterState.winnerIds = [];
+      masterState.boardSlots = [];
+      masterState.players.forEach(p => {
+        p.captured = [];
+        p.penaltyPoints = 0;
+        p.otetsukiCount = 0;
+        p.lockedUntil = 0;
+      });
+      broadcastState();
+      break;
+    }
+  }
+}
+
+// ============================================================================
+// 4. 画面描画（renderAll）
+// ============================================================================
+function renderUpdateDate() {
+  const el = document.getElementById('update-date-text');
+  const badge = document.getElementById('header-update-date');
+  if (!el || !badge) return;
+  const trimmed = String(UPDATE_DATE || '').trim();
+  if (trimmed) {
+    el.textContent = trimmed;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+function renderAll() {
+  renderUpdateDate();
+  const root = document.getElementById('app-root');
+  const codeBtn = document.getElementById('btn-copy-code');
+  const codeLabel = document.getElementById('header-code');
+
+  if (!viewState) {
+    codeBtn.classList.add('hidden');
+    codeBtn.classList.remove('flex');
+    root.innerHTML = renderJoinScreen();
+    applyVolumeToUIAndAudio();
+    return;
+  }
+
+  codeBtn.classList.remove('hidden');
+  codeBtn.classList.add('flex');
+  codeLabel.textContent = viewState.roomCode;
+
+  if (viewState.phase === 'LOBBY') root.innerHTML = renderLobbyScreen();
+  else if (viewState.phase === 'GAME_OVER') root.innerHTML = renderGameOverScreen();
+  else root.innerHTML = renderGameScreen();
+
+  applyVolumeToUIAndAudio();
+}
+
+function renderJoinScreen() {
+  return `
+    <div class="max-w-md w-full mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-lg border-2 border-amber-200 space-y-5">
+      <div class="text-center">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-600 text-white flex items-center justify-center text-3xl shadow mb-3">
+          <i class="fa-solid fa-music"></i>
+        </div>
+        <h2 class="font-display text-2xl font-black text-stone-900">狩歌 KARUTA ONLINE</h2>
+        <p class="text-xs font-bold text-stone-500 mt-1">厳選ワード ${KARUTA_WORDS.length} 語 ／ 登録曲数 ${CLEAN_SONG_POOL.length} 曲</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-black text-stone-700 mb-1">ニックネーム</label>
+          <input id="nick-input" type="text" maxlength="12" placeholder="例：ハナコ"
+            class="w-full px-4 py-3 rounded-2xl border-2 border-stone-300 focus:border-rose-600 focus:outline-none font-bold bg-stone-50" />
+        </div>
+        <div>
+          <label class="block text-xs font-black text-stone-700 mb-1">合言葉（1文字以上でOK）</label>
+          <input id="code-input" type="text" maxlength="20" placeholder="例：1 や a"
+            class="w-full px-4 py-3 rounded-2xl border-2 border-stone-300 focus:border-rose-600 focus:outline-none font-bold bg-stone-50" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button onclick="createRoom()" class="py-3.5 px-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm shadow transition active:scale-95">
+          部屋を作る
+        </button>
+        <button onclick="joinRoom()" class="py-3.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition active:scale-95">
+          部屋に入る
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderLobbyScreen() {
+  const mode = viewState.playbackMode || 'sync';
+  const otetsukiInfo = OTETSUKI_MODES[viewState.otetsukiMode] || OTETSUKI_MODES.undo_minus;
+  const notifyInfo = NOTIFY_MODES[viewState.notifyMode] || NOTIFY_MODES.top_banner;
+
+  return `
+    <div class="max-w-3xl w-full mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-lg border-2 border-amber-200 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-200">
+        <div>
+          <span class="px-3 py-1 rounded-full bg-rose-100 text-rose-800 text-xs font-black">ロビー設定</span>
+          <h2 class="text-2xl font-black text-stone-900 mt-1">参加者（${viewState.players.length}人）</h2>
+        </div>
+        <div class="text-xs font-black text-stone-600 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
+          厳選ワード: ${KARUTA_WORDS.length}語 ／ 登録曲: ${CLEAN_SONG_POOL.length}曲
+        </div>
+      </div>
+
+      <!-- ルール＆盤面設定 -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- 初期盤面枚数 -->
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="text-xs font-black text-amber-900"><i class="fa-solid fa-table-cells mr-1"></i>盤面のカード枚数</div>
+          ${isHost ? `
+            <select onchange="playSFX('tap'); sendAction({ type: 'SET_BOARD_SIZE', size: Number(this.value) })"
+              class="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white font-black text-stone-900 text-sm">
+              ${[12, 16, 20, 24, 30, 36, 40, 48, 50].map(n => `<option value="${n}" ${viewState.boardSize === n ? 'selected' : ''}>${n} 枚${n === 24 ? '（標準）' : ''}</option>`).join('')}
+            </select>
+          ` : `
+            <div class="font-black text-lg text-stone-900">${viewState.boardSize} 枚</div>
+          `}
+        </div>
+
+        <!-- 目標点数 -->
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="text-xs font-black text-emerald-900"><i class="fa-solid fa-trophy mr-1"></i>勝利目標スコア</div>
+          ${isHost ? `
+            <select onchange="playSFX('tap'); sendAction({ type: 'SET_TARGET_SCORE', score: Number(this.value) })"
+              class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white font-black text-stone-900 text-sm">
+              ${[5, 10, 15, 20, 25, 30, 40, 50].map(n => `<option value="${n}" ${viewState.targetScore === n ? 'selected' : ''}>${n} 点先取</option>`).join('')}
+            </select>
+          ` : `
+            <div class="font-black text-lg text-stone-900">${viewState.targetScore} 点先取</div>
+          `}
+        </div>
+
+        <!-- 最大曲数 -->
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="text-xs font-black text-sky-900"><i class="fa-solid fa-compact-disc mr-1"></i>最大曲数</div>
+          ${isHost ? `
+            <select onchange="playSFX('tap'); sendAction({ type: 'SET_MAX_SONGS', songs: Number(this.value) })"
+              class="w-full px-3 py-2 rounded-xl border border-sky-300 bg-white font-black text-stone-900 text-sm">
+              ${[1, 2, 3, 5, 7, 10, 15, 20].map(n => `<option value="${n}" ${viewState.maxSongs === n ? 'selected' : ''}>全 ${n} 曲</option>`).join('')}
+            </select>
+          ` : `
+            <div class="font-black text-lg text-stone-900">全 ${viewState.maxSongs} 曲</div>
+          `}
+        </div>
+      </div>
+
+      <!-- 獲得通知の表示方法設定 -->
+      <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-4 space-y-2">
+        <div class="text-xs font-black text-indigo-900">
+          <i class="fa-solid fa-bell mr-1"></i>獲得通知の表示方法（誰が何を取ったか）
+        </div>
+        ${isHost ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${Object.entries(NOTIFY_MODES).map(([key, info]) => `
+              <button type="button" onclick="playSFX('tap'); sendAction({ type: 'SET_NOTIFY_MODE', mode: '${key}' })"
+                class="p-3 rounded-xl border-2 text-left transition ${viewState.notifyMode === key ? 'bg-indigo-600 border-indigo-600 text-white shadow' : 'bg-white border-indigo-200 text-stone-800 hover:bg-indigo-100/50'}">
+                <div class="font-black text-sm">${info.label}</div>
+                <div class="text-[11px] font-bold ${viewState.notifyMode === key ? 'text-indigo-100' : 'text-stone-500'}">${info.desc}</div>
+              </button>
+            `).join('')}
+          </div>
+        ` : `
+          <div class="text-sm font-black text-stone-900">${notifyInfo.label}</div>
+          <p class="text-xs font-bold text-indigo-800">${notifyInfo.desc}</p>
+        `}
+      </div>
+
+      <!-- お手つきルール設定 -->
+      <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 space-y-2">
+        <div class="text-xs font-black text-rose-900">
+          <i class="fa-solid fa-hand mr-1"></i>お手つきペナルティ設定
+        </div>
+        ${isHost ? `
+          <select onchange="playSFX('tap'); sendAction({ type: 'SET_OTETSUKI_MODE', mode: this.value })"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-rose-300 bg-white font-black text-stone-900 text-sm">
+            ${Object.entries(OTETSUKI_MODES).map(([key, info]) => `
+              <option value="${key}" ${viewState.otetsukiMode === key ? 'selected' : ''}>${info.label}</option>
+            `).join('')}
+          </select>
+        ` : `
+          <div class="text-sm font-black text-stone-900">${otetsukiInfo.label}</div>
+        `}
+        <p class="text-xs font-bold text-rose-800">${otetsukiInfo.desc}</p>
+      </div>
+
+      <!-- 再生方式設定 -->
+      <div class="bg-stone-50 border-2 border-stone-200 rounded-2xl p-4 space-y-2">
+        <div class="text-xs font-black text-stone-700">
+          <i class="fa-solid fa-music text-rose-600 mr-1"></i>曲の再生方式
+        </div>
+        ${isHost ? `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="playSFX('tap'); sendAction({ type: 'SET_PLAYBACK_MODE', mode: 'sync' })"
+              class="p-3 rounded-xl border-2 text-left transition ${mode === 'sync' ? 'bg-rose-600 border-rose-600 text-white shadow' : 'bg-white border-stone-300 text-stone-800 hover:bg-stone-100'}">
+              <div class="font-black text-sm">全員同時再生</div>
+              <div class="text-[11px] font-bold ${mode === 'sync' ? 'text-rose-100' : 'text-stone-500'}">再生・停止が全員に同期（音量は各自で調整）</div>
+            </button>
+            <button type="button" onclick="playSFX('tap'); sendAction({ type: 'SET_PLAYBACK_MODE', mode: 'individual' })"
+              class="p-3 rounded-xl border-2 text-left transition ${mode === 'individual' ? 'bg-emerald-600 border-emerald-600 text-white shadow' : 'bg-white border-stone-300 text-stone-800 hover:bg-stone-100'}">
+              <div class="font-black text-sm">通常再生（各々で再生）</div>
+              <div class="text-[11px] font-bold ${mode === 'individual' ? 'text-emerald-100' : 'text-stone-500'}">各自が自分の画面で再生・停止（音量も各自で調整）</div>
+            </button>
+          </div>
+        ` : `
+          <div class="text-sm font-black text-stone-900">
+            ${mode === 'sync' ? '全員同時再生（再生・停止は同期／音量は各自で調整）' : '通常再生・各々で再生（各自で再生・停止＆音量調整）'}
+          </div>
+        `}
+      </div>
+
+      <!-- 参加者一覧 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        ${viewState.players.map(p => `
+          <div class="p-3.5 rounded-2xl border-2 border-stone-200 bg-stone-50 flex items-center justify-between">
+            <div class="font-black text-stone-900 flex items-center gap-2">
+              <span>${esc(p.name)}</span>
+              ${p.id === viewState.hostId ? '<span class="px-2 py-0.5 text-[10px] rounded bg-rose-600 text-white">HOST</span>' : ''}
+              ${p.id === myId ? '<span class="px-2 py-0.5 text-[10px] rounded bg-stone-200 text-stone-800">自分</span>' : ''}
+            </div>
+            <span class="text-xs font-bold text-emerald-700">準備OK</span>
+          </div>
+        `).join('')}
+      </div>
+
+      ${isHost ? `
+        <button onclick="playSFX('tap'); sendAction({ type: 'START' })"
+          class="w-full py-4 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-lg shadow-lg transition active:scale-95">
+          狩歌スタート！（盤面 ${viewState.boardSize} 枚・${viewState.targetScore} 点先取）
+        </button>
+      ` : `
+        <p class="text-center text-sm font-bold text-stone-500">ホストがゲームを開始するのを待っています...</p>
+      `}
+    </div>
+  `;
+}
+
+function getBoardGridColsClass(size) {
+  if (size <= 16) return 'grid-cols-2 sm:grid-cols-4';
+  if (size <= 24) return 'grid-cols-3 sm:grid-cols-4 md:grid-cols-6';
+  if (size <= 36) return 'grid-cols-3 sm:grid-cols-6';
+  return 'grid-cols-4 sm:grid-cols-6 md:grid-cols-8';
+}
+
+function renderTopEventBanner() {
+  if (viewState.notifyMode !== 'top_banner') return '';
+  const events = viewState.recentEvents || [];
+  if (events.length === 0) {
+    return `
+      <div class="bg-stone-900 text-stone-300 rounded-2xl px-4 py-3 border-2 border-stone-700 flex items-center justify-between text-xs sm:text-sm font-black">
+        <span><i class="fa-solid fa-bullhorn text-amber-400 mr-2"></i>獲得速報：まだ誰も札を取っていません</span>
+      </div>
+    `;
+  }
+
+  const latest = events[0];
+  const prevList = events.slice(1);
+  const isGet = latest.kind === 'get';
+
+  return `
+    <div class="rounded-2xl p-3.5 sm:p-4 shadow-md border-2 ${isGet ? 'bg-emerald-950 border-emerald-500 text-white' : 'bg-rose-950 border-rose-500 text-white'} space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="px-2.5 py-1 rounded-lg text-xs font-black ${isGet ? 'bg-emerald-500 text-emerald-950' : 'bg-rose-500 text-white'}">
+            ${isGet ? '最新GET' : 'お手つき'}
+          </span>
+          ${isGet ? `
+            <span class="text-base sm:text-xl font-black">
+              <span class="text-amber-300">${esc(latest.playerName)}</span> が
+              <span class="px-2 py-0.5 mx-1 rounded bg-white text-stone-900 text-lg sm:text-2xl">「${esc(latest.word)}」</span>
+              を獲得！（+${latest.pts}点）
+            </span>
+          ` : `
+            <span class="text-base sm:text-lg font-black text-rose-200">${esc(latest.text)}</span>
+          `}
+        </div>
+      </div>
+
+      ${prevList.length > 0 ? `
+        <div class="pt-2 border-t border-white/15 flex flex-wrap items-center gap-2 text-xs font-bold text-stone-300">
+          <span class="text-stone-400">直前の履歴:</span>
+          ${prevList.map(e => `
+            <span class="px-2.5 py-0.5 rounded-lg bg-white/10">
+              ${e.kind === 'get' ? `${esc(e.playerName)} → 「${esc(e.word)}」(+${e.pts}点)` : esc(e.text)}
+            </span>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function getPtsBadgeStyle(pts) {
+  if (pts >= 4) return 'bg-rose-600 text-white';
+  if (pts === 3) return 'bg-amber-600 text-white';
+  if (pts === 2) return 'bg-sky-100 text-sky-900 border border-sky-300';
+  return 'bg-emerald-100 text-emerald-900 border border-emerald-300';
+}
+
+function renderGameScreen() {
+  const syncMode = isSyncPlaybackMode();
+  const playLabelText = isPreviewLoading
+    ? '音源を検索中...'
+    : (syncMode
+        ? (isPreviewPlaying ? (isHost ? '全員停止' : '自分だけ停止') : (isHost ? '全員で再生' : '曲を再生する'))
+        : (isPreviewPlaying ? '再生ストップ' : '曲を再生する'));
+
+  const takenCount = viewState.boardSlots.filter(s => s.takenBy).length;
+  const gridColsClass = getBoardGridColsClass(viewState.boardSlots.length);
+
+  return `
+    <div class="space-y-3.5">
+      ${renderTopEventBanner()}
+
+      <!-- スコアボード -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2">
+        ${viewState.players.map(p => {
+          const score = calcPlayerScore(p);
+          const isMe = p.id === myId;
+          return `
+            <div class="p-3 rounded-2xl border-2 ${isMe ? 'bg-rose-50 border-rose-500 shadow-sm' : 'bg-white border-stone-200'}">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-black text-sm text-stone-900 truncate">${esc(p.name)}</span>
+                <span class="font-display text-lg font-black text-rose-600">${score}<span class="text-xs font-bold text-stone-500">/${viewState.targetScore}点</span></span>
+              </div>
+              <div class="mt-1 flex items-center justify-between text-[11px] font-bold text-stone-600">
+                <span>獲得: ${p.captured.length}枚</span>
+                <span class="${p.otetsukiCount > 0 ? 'text-rose-600 font-black' : ''}">お手つき: ${p.otetsukiCount}</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- 音楽プレイヤー＆コントロールバー -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-md border-2 border-amber-200">
+        <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+            <div id="disc-icon" class="w-14 h-14 rounded-full bg-stone-900 border-4 border-rose-500 text-white flex items-center justify-center text-xl shadow ${isPreviewPlaying ? 'spin-slow' : ''}">
+              <i class="fa-solid fa-compact-disc"></i>
+            </div>
+
+            <button onclick="handlePlayButtonClick()"
+              class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition active:scale-95">
+              <i class="fa-solid ${isPreviewPlaying ? 'fa-stop' : 'fa-play'} mr-1"></i><span id="play-btn-label">${playLabelText}</span>
+            </button>
+
+            <div class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-stone-100 border border-stone-300">
+              <i id="vol-slider-icon" class="fa-solid fa-volume-high text-rose-600 text-sm"></i>
+              <input id="volume-slider" type="range" min="0" max="100" value="${Math.round(getEffectiveVolume() * 100)}"
+                oninput="setVolumeFromSlider(this.value)"
+                class="w-20 sm:w-24 accent-rose-600 cursor-pointer" aria-label="自分の再生音量スライダー" />
+              <span id="volume-label" class="text-xs font-black text-stone-700 w-9 text-right">${Math.round(getEffectiveVolume() * 100)}%</span>
+            </div>
+          </div>
+
+          <div class="text-center lg:text-left flex-1 min-w-0">
+            <div class="text-xs font-black text-rose-600">
+              第 ${viewState.songNumber} / ${viewState.maxSongs} 曲目
+              <span class="ml-2 text-stone-500">(${syncMode ? '全員同時再生' : '各自再生'})</span>
+            </div>
+            <div class="text-base sm:text-lg font-black text-stone-900 truncate">
+              ${viewState.currentSong ? esc(formatSongInfo(viewState.currentSong)) : '曲なし'}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2">
+            <button onclick="openOtetsukiModal()"
+              class="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm shadow transition active:scale-95">
+              <i class="fa-solid fa-hand mr-1"></i>お手つき！
+            </button>
+
+            ${isHost ? `
+              <button onclick="playSFX('tap'); sendAction({ type: 'SKIP_SONG' })"
+                class="px-3.5 py-2.5 rounded-2xl ${viewState.previewNotFound ? 'bg-amber-600 text-white shadow' : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300'} font-black text-xs sm:text-sm transition active:scale-95">
+                <i class="fa-solid fa-forward-step mr-1"></i>曲スキップ（音源なし/別曲）
+              </button>
+
+              <button onclick="playSFX('tap'); sendAction({ type: 'NEXT_SONG' })"
+                class="px-3.5 py-2.5 rounded-2xl bg-stone-800 hover:bg-stone-900 text-white font-black text-xs sm:text-sm shadow transition active:scale-95">
+                次の曲へ <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        ${viewState.previewNotFound ? `
+          <div class="mt-3 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-black text-center">
+            <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+            該当するオリジナル音源が見つかりませんでした。ホストの「曲スキップ（音源なし/別曲）」で盤面を維持したまま次の曲へ進めます。
+          </div>
+        ` : ''}
+
+        ${viewState.lastSkipNotice ? `
+          <div class="mt-3 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-black flex items-center gap-2">
+            <i class="fa-solid fa-rotate"></i>
+            <span>${esc(viewState.lastSkipNotice.text)}</span>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- 取り札盤面 -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-lg border-2 border-amber-200">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-black text-base sm:text-lg text-stone-900">
+              <i class="fa-solid fa-layer-group text-rose-600 mr-1.5"></i>取り札（${viewState.boardSlots.length}枚）
+            </h3>
+            <span class="text-[11px] font-bold text-stone-500">
+              1〜2点:頻出 ／ 3点:定番 ／ 4〜5点:高得点
+            </span>
+            ${takenCount > 0 ? `
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-black">
+                取得済 ${takenCount}枚（次の曲/スキップで補充）
+              </span>
+            ` : ''}
+          </div>
+          <div class="flex items-center gap-3 text-xs font-bold text-stone-500">
+            <span>残り山札: ${viewState.wordDeckCount}枚</span>
+            ${isHost ? `
+              <button onclick="playSFX('tap'); sendAction({ type: 'END_GAME_NOW' })"
+                class="px-2.5 py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 font-black text-xs">
+                結果発表へ
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        <div class="grid ${gridColsClass} gap-2.5 sm:gap-3">
+          ${viewState.boardSlots.map(slot => {
+            const c = slot.card;
+            if (!c) return '';
+            const taken = Boolean(slot.takenBy);
+            if (taken) {
+              return `
+                <div class="h-24 sm:h-28 rounded-2xl border-2 border-dashed border-stone-300 bg-stone-100 p-2.5 flex flex-col items-center justify-center text-center opacity-75">
+                  <span class="px-2 py-0.5 rounded-full bg-stone-700 text-white text-[10px] font-black mb-1 truncate max-w-full">
+                    ${esc(slot.takenBy.name)} 獲得
+                  </span>
+                  <div class="text-sm font-black text-stone-400 line-through">${esc(c.word)}</div>
+                  <div class="text-[10px] font-bold text-stone-400 mt-0.5">次の曲で補充</div>
+                </div>
+              `;
+            }
+
+            const ptsBadgeColor = getPtsBadgeStyle(c.pts);
+            const cardBorder = c.pts >= 4
+              ? 'border-rose-500/90 bg-rose-50/30'
+              : (c.pts === 3 ? 'border-amber-500/80 bg-[#fdfbf7]' : 'border-emerald-700/80 bg-[#fdfbf7]');
+
+            return `
+              <button type="button" onclick="takeKarutaCard(${slot.index})"
+                class="card-fresh group relative h-24 sm:h-28 rounded-2xl border-2 ${cardBorder} hover:bg-amber-50 hover:border-rose-600 hover:-translate-y-0.5 p-2.5 flex flex-col items-center justify-center text-center shadow-sm transition active:scale-95">
+                <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-black ${ptsBadgeColor}">
+                  ${c.pts}点
+                </span>
+                <div class="font-black text-base sm:text-xl text-stone-900 group-hover:text-rose-700 leading-tight break-words px-1">
+                  ${esc(c.word)}
+                </div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <!-- 自分の獲得カード履歴 -->
+      ${renderMyCapturedSection()}
+    </div>
+  `;
+}
+
+function renderMyCapturedSection() {
+  const me = viewState.players.find(p => p.id === myId);
+  if (!me) return '';
+  return `
+    <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm">
+      <div class="text-xs font-black text-stone-700 mb-2">
+        <i class="fa-solid fa-bookmark text-emerald-600 mr-1"></i>自分の獲得札（${me.captured.length}枚）
+      </div>
+      ${me.captured.length === 0 ? `
+        <p class="text-xs font-bold text-stone-400">まだ獲得したカードはありません。歌詞が聴こえたらすぐにクリック！</p>
+      ` : `
+        <div class="flex flex-wrap gap-1.5">
+          ${me.captured.map(c => `
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950 font-black text-xs">
+              ${esc(c.word)} <span class="text-emerald-700">(${c.pts}点)</span>
+            </span>
+          `).join('')}
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderGameOverScreen() {
+  const winners = viewState.players.filter(p => viewState.winnerIds.includes(p.id));
+  const sorted = viewState.players.slice().sort((a, b) => calcPlayerScore(b) - calcPlayerScore(a));
+
+  return `
+    <div class="max-w-2xl w-full mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-lg border-2 border-amber-300 text-center space-y-5">
+      <div class="text-4xl text-amber-500"><i class="fa-solid fa-trophy"></i></div>
+      <h2 class="text-2xl sm:text-3xl font-black text-stone-900">
+        ${winners.length > 0 ? `優勝: ${winners.map(w => esc(w.name)).join(' / ')}` : 'ゲーム終了'}
+      </h2>
+
+      <div class="text-left bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-2">
+        <div class="text-xs font-black text-stone-600">最終ランキング</div>
+        ${sorted.map((p, idx) => {
+          const score = calcPlayerScore(p);
+          return `
+            <div class="p-3 rounded-xl bg-white border border-stone-200 flex items-center justify-between">
+              <div>
+                <span class="font-display font-black text-base text-rose-600 mr-2">#${idx + 1}</span>
+                <span class="font-black text-stone-900">${esc(p.name)}</span>
+                <div class="text-xs font-bold text-stone-500 mt-0.5">
+                  獲得 ${p.captured.length}枚 ／ お手つき ${p.otetsukiCount}回（減点 -${p.penaltyPoints}点）
+                </div>
+              </div>
+              <div class="font-display text-2xl font-black text-stone-900">${score}<span class="text-xs font-bold ml-0.5">点</span></div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      ${isHost ? `
+        <button onclick="playSFX('tap'); sendAction({ type: 'BACK_LOBBY' })"
+          class="px-7 py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-base shadow transition active:scale-95">
+          ロビーへ戻る
+        </button>
+      ` : `<p class="text-xs font-bold text-stone-500">ホストがロビーへ戻るのを待っています...</p>`}
+    </div>
+  `;
+}
+
+function takeKarutaCard(slotIndex) {
+  sendAction({ type: 'TAKE_CARD', slotIndex });
+}
+
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+applyVolumeToUIAndAudio();
+renderAll();
+</script>
+</body>
+</html>
